@@ -71,6 +71,14 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleUnexpected(Exception ex) {
+        if (FallaTransitoriaBd.es(ex)) {
+            // La app reintenta sola ante un 503; no es un error de la petición.
+            log.warn("Falla momentánea de la base de datos: {}", ex.getMessage());
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .header("Retry-After", "2")
+                    .body(ApiError.of(HttpStatus.SERVICE_UNAVAILABLE.value(), "SERVICIO_NO_DISPONIBLE",
+                            "El servicio no está disponible por un momento. Intenta de nuevo."));
+        }
         // Se registra para diagnóstico, pero no se filtra el detalle al cliente (RN-016).
         log.error("Error inesperado no controlado", ex);
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "ERROR_INTERNO",

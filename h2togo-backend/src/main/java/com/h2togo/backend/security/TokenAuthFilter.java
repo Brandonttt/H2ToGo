@@ -59,6 +59,7 @@ public class TokenAuthFilter extends OncePerRequestFilter {
                     autenticar(encontrado.get());
                 }
             } catch (DataAccessException e) {
+                // Cualquier falla aquí ocurre antes de procesar la petición: la app puede reintentarla.
                 SecurityContextHolder.clearContext();
                 responderServicioNoDisponible(response);
                 return;
