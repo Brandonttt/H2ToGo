@@ -8,6 +8,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.viewinterop.UIKitInteropInteractionMode
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import com.htogo.app.data.api.GeocodingHelper
@@ -69,7 +71,7 @@ object UiPlataformaIos : UiPlataforma {
         return remember { { UbicacionIos.solicitarPermiso { responder(it) } } }
     }
 
-    @OptIn(ExperimentalForeignApi::class)
+    @OptIn(ExperimentalForeignApi::class, ExperimentalComposeUiApi::class)
     @Composable
     override fun VistaWeb(
         html: String,
@@ -99,7 +101,12 @@ object UiPlataformaIos : UiPlataforma {
             },
             modifier = modifier,
             onRelease = { it.configuration.userContentController.removeScriptMessageHandlerForName("htogo") },
-            properties = UIKitInteropProperties(isInteractive = interactiva, isNativeAccessibilityEnabled = false)
+            // NonCooperative: el mapa recibe todo el gesto. Con el modo por defecto, al arrastrar el
+            // mapa dentro de un contenedor desplazable (p. ej. el diálogo de dirección) se movía el contenedor.
+            properties = UIKitInteropProperties(
+                interactionMode = if (interactiva) UIKitInteropInteractionMode.NonCooperative else null,
+                isNativeAccessibilityEnabled = false
+            )
         )
     }
 }

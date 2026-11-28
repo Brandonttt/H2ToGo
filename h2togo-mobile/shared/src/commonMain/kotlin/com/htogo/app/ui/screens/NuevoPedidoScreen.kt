@@ -1,5 +1,7 @@
 package com.htogo.app.ui.screens
 
+import com.htogo.app.util.conCapacidad
+
 import com.htogo.app.ui.components.BarraEstadoClara
 import com.htogo.app.ui.components.SelectorFecha
 import com.htogo.app.ui.components.SelectorHora
@@ -490,7 +492,7 @@ private fun ResumenCard(qty: Int, brand: WaterBrand, conGarrafon: Boolean) {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(14.dp)) {
-            ResumenRow("$qty × ${brand.name} 20 L", dinero(agua))
+            ResumenRow("$qty × ${conCapacidad(brand.name)}", dinero(agua))
             if (!conGarrafon) ResumenRow("$qty × envase nuevo", dinero(envases))
             ResumenRow("Envío", "Sin costo")
             Divider(Modifier.padding(vertical = 8.dp), color = HToGoColors.OutlineSoft)

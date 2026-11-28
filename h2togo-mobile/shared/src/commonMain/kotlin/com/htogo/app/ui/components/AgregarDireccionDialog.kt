@@ -167,8 +167,8 @@ fun AgregarDireccionDialog(
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth(0.95f)
-                .fillMaxHeight(0.90f),
+                .fillMaxWidth(0.97f)
+                .fillMaxHeight(0.95f),
             shape = RoundedCornerShape(24.dp),
             color = HToGoColors.Surface,
             shadowElevation = 8.dp
@@ -413,7 +413,7 @@ fun AgregarDireccionDialog(
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .height(210.dp)
+                            .height(320.dp)
                             .clip(RoundedCornerShape(14.dp))
                     ) {
                         OsmMapView(

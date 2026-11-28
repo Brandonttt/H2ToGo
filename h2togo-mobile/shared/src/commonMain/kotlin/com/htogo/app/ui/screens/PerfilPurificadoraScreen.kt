@@ -1,5 +1,7 @@
 package com.htogo.app.ui.screens
 
+import com.htogo.app.util.conCapacidad
+
 import com.htogo.app.ui.components.BarraEstadoClara
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.safeDrawing
@@ -436,7 +438,7 @@ private fun ProductoRow(p: Producto) {
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("${p.marca} ${p.capacidad}",
+                Text(conCapacidad(p.marca),
                     fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                     color = if (agotado) HToGoColors.TextTertiary else HToGoColors.TextPrimary)
                 Text(p.precio, fontSize = 12.sp, color = HToGoColors.TextSecondary)

@@ -61,3 +61,9 @@ private fun agruparMiles(digitos: String): String {
     val agrupado = d.reversed().chunked(3).joinToString(",").reversed()
     return if (neg) "-$agrupado" else agrupado
 }
+
+private val CAPACIDAD_20L = Regex("""20\s*l\b""", RegexOption.IGNORE_CASE)
+
+/** "Ciel" → "Ciel 20 L"; "Bonafont 20L" se queda igual (la marca ya trae la capacidad). */
+fun conCapacidad(marca: String, separador: String = " "): String =
+    if (CAPACIDAD_20L.containsMatchIn(marca)) marca else "$marca${separador}20 L"

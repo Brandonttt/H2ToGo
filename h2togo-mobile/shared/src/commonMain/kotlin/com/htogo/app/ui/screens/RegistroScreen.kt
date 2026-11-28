@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,27 +71,27 @@ fun RegistroScreen(
     val registroState by authViewModel.registroState.collectAsState()
     val isLoading = registroState is RegistroUiState.Loading
 
-    var rol by remember { mutableStateOf(RolUsuario.CLIENTE) }
-    var nombre by remember { mutableStateOf("") }
-    var apellidos by remember { mutableStateOf("") }
-    var correo by remember { mutableStateOf("") }
-    var telefono by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var confirm by remember { mutableStateOf("") }
-    var aceptaTerminos by remember { mutableStateOf(false) }
+    var rol by rememberSaveable { mutableStateOf(RolUsuario.CLIENTE) }
+    var nombre by rememberSaveable { mutableStateOf("") }
+    var apellidos by rememberSaveable { mutableStateOf("") }
+    var correo by rememberSaveable { mutableStateOf("") }
+    var telefono by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
+    var confirm by rememberSaveable { mutableStateOf("") }
+    var aceptaTerminos by rememberSaveable { mutableStateOf(false) }
 
-    var modoPurif by remember { mutableStateOf(ModoPurificadora.UNIRSE) }
-    var purificadoraSeleccionada by remember { mutableStateOf<String?>(null) }
-    var busquedaPurif by remember { mutableStateOf("") }
+    var modoPurif by rememberSaveable { mutableStateOf(ModoPurificadora.UNIRSE) }
+    var purificadoraSeleccionada by rememberSaveable { mutableStateOf<String?>(null) }
+    var busquedaPurif by rememberSaveable { mutableStateOf("") }
 
-    var nuevoNombreNegocio by remember { mutableStateOf("") }
-    var nuevaDireccion by remember { mutableStateOf("") }
-    var nuevaColonia by remember { mutableStateOf("") }
-    var nuevoCp by remember { mutableStateOf("") }
-    var nuevoLat by remember { mutableStateOf(19.376692) }
-    var nuevoLon by remember { mutableStateOf(-99.165057) }
-    var nuevoHorarioApertura by remember { mutableStateOf("08:00") }
-    var nuevoHorarioCierre by remember { mutableStateOf("19:00") }
+    var nuevoNombreNegocio by rememberSaveable { mutableStateOf("") }
+    var nuevaDireccion by rememberSaveable { mutableStateOf("") }
+    var nuevaColonia by rememberSaveable { mutableStateOf("") }
+    var nuevoCp by rememberSaveable { mutableStateOf("") }
+    var nuevoLat by rememberSaveable { mutableStateOf(19.376692) }
+    var nuevoLon by rememberSaveable { mutableStateOf(-99.165057) }
+    var nuevoHorarioApertura by rememberSaveable { mutableStateOf("08:00") }
+    var nuevoHorarioCierre by rememberSaveable { mutableStateOf("19:00") }
 
     LaunchedEffect(Unit) {
         authViewModel.cargarPurificadoras()

@@ -1,5 +1,7 @@
 package com.htogo.app.ui.screens
 
+import com.htogo.app.util.conCapacidad
+
 import com.htogo.app.plataforma.mostrarAviso
 import com.htogo.app.util.format
 
@@ -71,7 +73,7 @@ fun AsignandoRepartidorScreen(
 
     val nombresMarca = remember(marcas) { marcas.associate { it.id to it.nombre } }
     val items = p.detalles.orEmpty().takeIf { it.isNotEmpty() }
-        ?.joinToString(", ") { d -> "${d.cantidad} × ${d.nombreMarca ?: nombresMarca[d.idMarca] ?: "Garrafón"} 20 L" }
+        ?.joinToString(", ") { d -> "${d.cantidad} × ${conCapacidad(d.nombreMarca ?: nombresMarca[d.idMarca] ?: "Garrafón")}" }
         ?: "${p.garrafonesTotales ?: 0} × Garrafón 20 L"
     val domicilio = p.direccionTexto ?: direcciones.firstOrNull { it.id == p.idDireccionEntrega }
         ?.let { "${it.alias} · ${it.calle} ${it.numeroExterior}" } ?: "Tu domicilio"

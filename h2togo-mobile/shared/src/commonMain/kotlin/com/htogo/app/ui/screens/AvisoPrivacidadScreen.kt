@@ -37,7 +37,7 @@ fun AvisoPrivacidadScreen(
             TopAppBar(
                 title = {
                     Text(
-                        "Aviso de Privacidad",
+                        "Términos y privacidad",
                         fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = HToGoColors.TextPrimary
@@ -86,17 +86,19 @@ fun AvisoPrivacidadScreen(
                 Spacer(Modifier.height(4.dp))
                 Bullets(
                     listOf(
-                        "Nombre completo, correo electrónico y número de teléfono (registro y contacto).",
-                        "Domicilio de entrega e indicaciones adicionales (coordenadas GPS del punto de entrega).",
-                        "Ubicación geográfica en tiempo real del repartidor durante el estado activo de una entrega.",
-                        "Historial de pedidos, cantidades y precios acordados.",
-                        "Contraseña, almacenada exclusivamente en formato de hash cifrado; nunca en texto plano."
+                        "Nombre completo, correo electrónico y número de teléfono, verificado con un código por SMS.",
+                        "Domicilios de entrega, referencias y las coordenadas del punto en el mapa.",
+                        "Ubicación del repartidor mientras tiene una entrega en curso.",
+                        "Pedidos realizados: productos, cantidades, precios, fechas y resultado de la entrega.",
+                        "Repartidores y dueños: datos de la purificadora, horarios, vehículos (tipo y placas), inventario e ingresos de sus entregas.",
+                        "Identificador del dispositivo para enviarle notificaciones.",
+                        "Contraseña, guardada únicamente cifrada; nunca en texto plano."
                     )
                 )
                 Spacer(Modifier.height(8.dp))
                 CardDatoSensible(
                     titulo = "Dato sensible",
-                    texto = "La ubicación GPS en tiempo real del repartidor constituye un dato de " +
+                    texto = "La ubicación GPS del repartidor constituye un dato de " +
                         "geolocalización continua. Su tratamiento requiere de su consentimiento expreso, " +
                         "el cual se solicita de forma separada al momento de otorgar el permiso de " +
                         "ubicación en su dispositivo."
@@ -110,10 +112,11 @@ fun AvisoPrivacidadScreen(
                     listOf(
                         "Crear y gestionar su cuenta de usuario dentro de la aplicación.",
                         "Procesar, asignar y rastrear pedidos de garrafones de agua a domicilio.",
-                        "Notificarle sobre el estado de su pedido y la proximidad del repartidor.",
-                        "Calcular la ruta óptima de entrega para el repartidor.",
-                        "Mantener un historial de pedidos para consulta del propio usuario.",
-                        "Prevenir fraudes mediante verificación OTP y penalización por ausencias reiteradas."
+                        "Notificarle el estado de su pedido, cuando el repartidor está a menos de 500 m y cuando llega.",
+                        "Calcular la ruta de entrega y el mejor orden de visita para el repartidor.",
+                        "Mostrar las purificadoras con cobertura en su domicilio y administrar su inventario y precios.",
+                        "Mantener el historial de pedidos e ingresos para consulta del propio usuario.",
+                        "Prevenir fraudes con la verificación del teléfono y la suspensión temporal por ausencias reiteradas."
                     )
                 )
             }
@@ -129,6 +132,12 @@ fun AvisoPrivacidadScreen(
                         "Infraestructura en la nube:" to " los datos se alojan en servidores de Microsoft " +
                             "Azure, quien actúa como encargado del tratamiento bajo acuerdo de " +
                             "confidencialidad. Azure no utiliza sus datos para fines propios.",
+                        "Envío de mensajes:" to " su número de teléfono se comparte con Twilio solo para " +
+                            "enviarle el código de verificación por SMS, y el identificador de su dispositivo " +
+                            "con Firebase Cloud Messaging (Google) para entregarle las notificaciones.",
+                        "Mapas y direcciones:" to " para mostrar el mapa y convertir una dirección en " +
+                            "coordenadas, la aplicación consulta OpenStreetMap, Google Maps y el servicio de " +
+                            "ubicación de su propio teléfono.",
                         "Entre actores del servicio:" to " la ubicación GPS del repartidor es visible para " +
                             "el cliente cuyo pedido está activo, y el domicilio del cliente es visible " +
                             "para el repartidor asignado. Esta transferencia es estrictamente necesaria " +
@@ -146,17 +155,18 @@ fun AvisoPrivacidadScreen(
                 Spacer(Modifier.height(4.dp))
                 Bullets(
                     listOf(
-                        "Envíe una solicitud al correo de contacto (gmarquezr1900@alumno.ipn.mx o btrejoh1900@alumno.ipn.mx).",
-                        "Indique el derecho que desea ejercer y los datos a los que se refiere.",
-                        "Recibirá una respuesta en un plazo máximo de 20 días hábiles."
+                        "Desde la sección Perfil puede consultar y corregir sus datos, cambiar su teléfono o contraseña y eliminar su cuenta.",
+                        "Para cualquier otra solicitud, escriba al correo de contacto (gmarquezr1900@alumno.ipn.mx o btrejoh1900@alumno.ipn.mx).",
+                        "Indique el derecho que desea ejercer y los datos a los que se refiere; recibirá respuesta en un plazo máximo de 20 días hábiles."
                     )
                 )
                 Spacer(Modifier.height(6.dp))
                 ParrafoAnotado(
                     bold = "Nota:",
-                    resto = " el historial de pedidos se conserva de forma inmutable por integridad " +
-                        "operativa y no puede ser eliminado individualmente. Esta limitación se informa " +
-                        "expresamente al momento de la aceptación de este aviso."
+                    resto = " al eliminar su cuenta, su correo y teléfono se reemplazan por datos " +
+                        "anónimos, se cierra su sesión y la cuenta queda desactivada. El historial de " +
+                        "pedidos se conserva de forma inmutable por integridad operativa y no puede " +
+                        "eliminarse individualmente."
                 )
             }
 
@@ -175,16 +185,30 @@ fun AvisoPrivacidadScreen(
                 Spacer(Modifier.height(4.dp))
                 Bullets(
                     listOf(
-                        "Cifrado bcrypt de contraseñas; nunca se almacenan en texto plano.",
-                        "Transmisión de datos bajo protocolo HTTPS/TLS.",
-                        "Control de acceso por roles: cada usuario solo puede ver los datos que le corresponden.",
-                        "Sesión única activa por cuenta para prevenir suplantaciones.",
-                        "Registro inmutable de cambios de estado con marca de tiempo."
+                        "Contraseñas cifradas con Argon2id; nunca se almacenan en texto plano.",
+                        "Transmisión de datos cifrada con HTTPS/TLS.",
+                        "Permisos por tipo de usuario en la aplicación y en la base de datos: cada usuario solo puede ver los datos que le corresponden.",
+                        "Sesión única por cuenta; el token de sesión se guarda cifrado y vence por inactividad.",
+                        "Registro inmutable de los cambios de estado de cada pedido y de los movimientos de inventario."
                     )
                 )
             }
 
-            Seccion(titulo = "8. Cambios a este Aviso de Privacidad") {
+            Seccion(titulo = "8. Términos de uso") {
+                Bullets(
+                    listOf(
+                        "H2ToGo conecta a clientes con purificadoras de la Alcaldía Benito Juárez; cada purificadora fija sus precios y es responsable del producto que entrega.",
+                        "El pago se realiza en efectivo al recibir el pedido.",
+                        "Un pedido solo puede cancelarse mientras ningún repartidor lo ha tomado.",
+                        "Al llegar, el repartidor espera hasta 10 minutos; si nadie recibe, el pedido se registra como no entregado.",
+                        "Dos pedidos seguidos no entregados suspenden la cuenta del cliente por 3 días.",
+                        "Los repartidores se comprometen a reportar su ubicación solo durante las entregas y a registrar con veracidad cada entrega e inventario.",
+                        "H2ToGo es un prototipo académico; no ofrece garantía comercial sobre la disponibilidad del servicio."
+                    )
+                )
+            }
+
+            Seccion(titulo = "9. Cambios a este documento") {
                 Parrafo(
                     "Cualquier modificación a este aviso será notificada a través de la aplicación. El " +
                         "uso continuado del servicio tras la notificación implica la aceptación de los " +
@@ -196,7 +220,7 @@ fun AvisoPrivacidadScreen(
             HorizontalDivider(color = HToGoColors.OutlineSoft, thickness = 1.dp)
             Spacer(Modifier.height(12.dp))
             Text(
-                "Boceto académico — IPN ESCOM 2025. Sujeto a revisión legal antes de producción.",
+                "Trabajo Terminal 2026-B176 · IPN ESCOM · Versión 1.0, noviembre de 2026.",
                 fontSize = 11.sp,
                 fontStyle = FontStyle.Italic,
                 color = HToGoColors.TextTertiary,
@@ -212,14 +236,14 @@ fun AvisoPrivacidadScreen(
 private fun DocHeader() {
     Column {
         Text(
-            "AVISO DE PRIVACIDAD",
+            "AVISO DE PRIVACIDAD Y TÉRMINOS DE USO",
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold,
             color = HToGoColors.TextPrimary
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            "Boceto para prototipo académico — sujeto a revisión legal antes de producción",
+            "Prototipo académico desarrollado como Trabajo Terminal en el IPN ESCOM",
             fontSize = 12.sp,
             color = HToGoColors.TextSecondary,
             lineHeight = 16.sp

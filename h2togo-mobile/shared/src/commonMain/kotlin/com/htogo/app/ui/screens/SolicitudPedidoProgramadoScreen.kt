@@ -1,5 +1,7 @@
 package com.htogo.app.ui.screens
 
+import com.htogo.app.util.conCapacidad
+
 import com.htogo.app.ui.components.BarraEstadoClara
 
 import com.htogo.app.util.format
@@ -57,7 +59,7 @@ private data class PedidoApartadoUi(
 
 private fun aUi(p: PedidoResponse, nombresMarca: Map<Int, String>): PedidoApartadoUi {
     val productos = p.detalles.orEmpty().takeIf { it.isNotEmpty() }
-        ?.joinToString(", ") { d -> "${d.cantidad} × ${d.nombreMarca ?: nombresMarca[d.idMarca] ?: "Garrafón"} · 20 L" }
+        ?.joinToString(", ") { d -> "${d.cantidad} × ${conCapacidad(d.nombreMarca ?: nombresMarca[d.idMarca] ?: "Garrafón", " · ")}" }
         ?: "${p.garrafonesTotales ?: 0} × Garrafón · 20 L"
     return PedidoApartadoUi(
         id = p.id,

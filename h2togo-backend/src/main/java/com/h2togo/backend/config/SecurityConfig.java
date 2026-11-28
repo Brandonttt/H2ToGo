@@ -3,6 +3,7 @@ package com.h2togo.backend.config;
 import com.h2togo.backend.security.RestAccessDeniedHandler;
 import com.h2togo.backend.security.RestAuthenticationEntryPoint;
 import com.h2togo.backend.security.TokenAuthFilter;
+import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -70,6 +71,9 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // El despacho interno a /error no lleva el token: si no se permite, un 500
+                        // se convierte en 401 y la app cierra la sesión de un usuario válido.
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(
                                 "/api/v1/auth/**",
                                 "/api/v1/health",

@@ -11,7 +11,9 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -25,6 +27,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * <p>Expiración por inactividad (RNF-004, §10 #15): si al validar quedan menos de
  * {@code token-refresco-dias} días de vigencia, extiende la expiración a now()+{@code token-dias}
  * (una sola escritura), de modo que un usuario activo no caduca y uno inactivo &gt;30 días sí.
+ * <p>Si la base de datos falla al validar el token, responde 503 en lugar de dejar la petición
+ * como anónima: un 401 haría que la app cerrara la sesión de un usuario cuyo token sí es válido.
  */
 @Component
 public class TokenAuthFilter extends OncePerRequestFilter {
@@ -49,12 +53,29 @@ public class TokenAuthFilter extends OncePerRequestFilter {
 
         String token = extraerToken(request);
         if (token != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-            Optional<Usuario> encontrado = usuarioRepository.findByTokenSesionHash(TokenSesion.hash(token));
-            if (encontrado.isPresent() && esVigente(encontrado.get())) {
-                autenticar(encontrado.get());
+            try {
+                Optional<Usuario> encontrado = usuarioRepository.findByTokenSesionHash(TokenSesion.hash(token));
+                if (encontrado.isPresent() && esVigente(encontrado.get())) {
+                    autenticar(encontrado.get());
+                }
+            } catch (DataAccessException e) {
+                SecurityContextHolder.clearContext();
+                responderServicioNoDisponible(response);
+                return;
             }
         }
         filterChain.doFilter(request, response);
+    }
+
+    private static void responderServicioNoDisponible(HttpServletResponse response) throws IOException {
+        response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+        response.setHeader(HttpHeaders.RETRY_AFTER, "2");
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding("UTF-8");
+        response.getWriter().write("{\"timestamp\":\"" + OffsetDateTime.now() + "\",\"status\":503,"
+                + "\"codigo\":\"SERVICIO_NO_DISPONIBLE\","
+                + "\"mensaje\":\"El servicio no está disponible por un momento. Intenta de nuevo.\","
+                + "\"detalles\":[]}");
     }
 
     private String extraerToken(HttpServletRequest request) {
