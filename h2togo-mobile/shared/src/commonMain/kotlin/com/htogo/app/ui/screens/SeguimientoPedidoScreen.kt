@@ -889,7 +889,7 @@ fun SeguimientoPedidoScreen(
     val historialPedido = pedido.historial
     val pasos = remember(order.estado, repartidorLlego, pedido.esProgramado, pedido.fechaProgramada) {
         when (order.estado) {
-            EstadoPedido.PENDIENTE -> listOf(
+            EstadoPedido.PENDIENTE, EstadoPedido.APARTADO -> listOf(
                 TrackingStep("Pedido recibido", if (pedido.esProgramado) (com.htogo.app.util.fechaProgramadaLegible(pedido.fechaProgramada)?.let { "Programado · $it" } ?: "Pedido programado") else "En espera de repartidor", TrackingStep.StepState.ACTIVE),
                 TrackingStep("Repartidor asignado", "Pendiente", TrackingStep.StepState.PENDING),
                 TrackingStep("En camino a tu domicilio", "Pendiente", TrackingStep.StepState.PENDING),

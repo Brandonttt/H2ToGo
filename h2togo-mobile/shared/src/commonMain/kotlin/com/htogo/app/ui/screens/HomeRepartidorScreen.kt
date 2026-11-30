@@ -84,12 +84,17 @@ fun HomeRepartidorScreen(
     val liveMisEntregas by repartidorViewModel.misEntregas.collectAsState()
     val pendienteAprobacion by repartidorViewModel.pendienteAprobacion.collectAsState()
 
+    // Mis pedidos activos: en ruta (asignado / en camino) y programados que ya aparté (pendientes a mi nombre).
     val pedidosApartados = remember(liveMisEntregas) {
         liveMisEntregas.filter {
-            it.estado.equals("asignado", ignoreCase = true) ||
-            it.estado.equals("en_camino", ignoreCase = true)
-        }
+            it.estado.lowercase() in setOf("asignado", "en_camino", "pendiente_programado", "pendiente")
+        }.sortedBy { if (it.estado.lowercase() in setOf("asignado", "en_camino")) 0 else 1 }
     }
+    val pedidosEnRutaAhora = remember(pedidosApartados) {
+        pedidosApartados.count { it.estado.lowercase() in setOf("asignado", "en_camino") }
+    }
+    var apartandoId by remember { mutableStateOf<Int?>(null) }
+    var avisoApartar by remember { mutableStateOf<String?>(null) }
     // "Tu jornada de hoy": solo los pedidos del día (hora de CDMX), no todo el historial.
     // Un programado cuenta en el día para el que se programó; los cancelados no cuentan.
     val hoyCdmx = com.htogo.app.util.ahoraCdmx().date
@@ -103,7 +108,7 @@ fun HomeRepartidorScreen(
         pedidosDeHoy.count { it.estado.equals("entregado", ignoreCase = true) }
     }
     val enRutaCount = remember(pedidosApartados, livePedidoEnRuta) {
-        maxOf(pedidosApartados.size, if (livePedidoEnRuta != null) 1 else 0)
+        maxOf(pedidosEnRutaAhora, if (livePedidoEnRuta != null) 1 else 0)
     }
 
     val nombreNegocio = liveMiNegocio?.nombreComercial ?: sessionManager.obtenerNombreNegocio() ?: "Purificadora"
@@ -360,7 +365,7 @@ fun HomeRepartidorScreen(
                 }
 
                 Text(
-                    "Pedidos disponibles (${livePedidosDisponibles.size})",
+                    "Pedidos disponibles (${livePedidosDisponibles.size + programadosPorTomar.size})",
                     style = MaterialTheme.typography.titleMedium,
                     color = HToGoColors.TextPrimary,
                     modifier = Modifier.padding(horizontal = 20.dp)
@@ -411,6 +416,29 @@ fun HomeRepartidorScreen(
                             Text("Ver pedidos disponibles", color = Color.White, fontWeight = FontWeight.SemiBold)
                         }
                     }
+                }
+
+                // Programados de hoy: se apartan desde antes de su hora y pasan a "Pedidos apartados".
+                programadosPorTomar.forEach { a ->
+                    ProgramadoPorApartar(
+                        pedido = a,
+                        apartando = apartandoId == a.idPedido,
+                        onApartar = {
+                            apartandoId = a.idPedido
+                            avisoApartar = null
+                            repartidorViewModel.reservar(a.idPedido) { err ->
+                                avisoApartar = err
+                                apartandoId = null
+                            }
+                        }
+                    )
+                }
+                LaunchedEffect(programadosPorTomar) {
+                    // Al refrescarse la agenda ya no aparece como "por tomar": termina el estado de carga.
+                    if (programadosPorTomar.none { it.idPedido == apartandoId }) apartandoId = null
+                }
+                avisoApartar?.let {
+                    Text(it, fontSize = 12.sp, color = HToGoColors.StatusCancelado, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
                 }
 
                 Spacer(Modifier.height(16.dp))
@@ -487,6 +515,7 @@ fun HomeRepartidorScreen(
                 } else {
                     pedidosApartados.forEach { p ->
                         val chipEstado = when (p.estado.lowercase()) {
+                            "pendiente_programado", "pendiente" -> EstadoPedido.APARTADO
                             "asignado" -> EstadoPedido.ASIGNADO
                             "en_camino" -> EstadoPedido.EN_CAMINO
                             "entregado" -> EstadoPedido.ENTREGADO
@@ -612,6 +641,64 @@ private fun ColaItem(
                 Text(cant, fontSize = 12.sp, color = HToGoColors.TextSecondary)
             }
             Text(monto, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = HToGoColors.PrimaryDark)
+        }
+    }
+}
+
+/** Programado de hoy que nadie ha tomado: se aparta con un toque y queda en "Pedidos apartados". */
+@Composable
+private fun ProgramadoPorApartar(
+    pedido: com.htogo.app.data.dto.AgendaPedidoDto,
+    apartando: Boolean,
+    onApartar: () -> Unit
+) {
+    val ambar = Color(0xFFB45309)
+    val hora = fechaCdmx(pedido.fechaProgramada)?.horaAmPm()
+    val monto = pedido.totalEstimado?.let { " · $" + it.toInt() } ?: ""
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, ambar.copy(alpha = 0.35f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("#" + pedido.idPedido, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = HToGoColors.TextPrimary)
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        Modifier.clip(RoundedCornerShape(99.dp)).background(ambar.copy(alpha = 0.12f))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            "Programado" + (hora?.let { " · " + it } ?: ""),
+                            color = ambar, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+                Text(
+                    pedido.colonia ?: pedido.direccion ?: "Benito Juárez",
+                    fontSize = 12.sp, color = HToGoColors.TextSecondary, maxLines = 1
+                )
+                Text(
+                    pedido.garrafonesTotales.toString() + " garrafones" + monto,
+                    fontSize = 12.sp, color = HToGoColors.TextSecondary
+                )
+            }
+            Button(
+                onClick = onApartar,
+                enabled = apartando.not(),
+                shape = RoundedCornerShape(20.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ambar),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+            ) {
+                if (apartando) {
+                    CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
+                } else {
+                    Text("Apartar", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                }
+            }
         }
     }
 }

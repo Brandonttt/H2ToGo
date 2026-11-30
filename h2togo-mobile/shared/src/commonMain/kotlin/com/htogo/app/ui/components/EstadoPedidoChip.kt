@@ -26,6 +26,8 @@ enum class EstadoPedido(val label: String, val color: Color) {
     ENTREGADO  ("Entregado",  HToGoColors.StatusEntregado),
     CANCELADO  ("Cancelado",  HToGoColors.StatusCancelado),
     NO_ENTREGADO("No entregado", HToGoColors.StatusCancelado),
+    /** Programado que el repartidor ya apartó, pero todavía no sale a entregarlo. */
+    APARTADO   ("Apartado",   Color(0xFFB45309)),
 }
 
 @Composable
