@@ -90,11 +90,17 @@ fun HomeRepartidorScreen(
             it.estado.equals("en_camino", ignoreCase = true)
         }
     }
-    val pedidosEntregados = remember(liveMisEntregas) {
-        liveMisEntregas.filter { it.estado.equals("entregado", ignoreCase = true) }
+    // "Tu jornada de hoy": solo los pedidos del día (hora de CDMX), no todo el historial.
+    // Un programado cuenta en el día para el que se programó; los cancelados no cuentan.
+    val hoyCdmx = com.htogo.app.util.ahoraCdmx().date
+    val pedidosDeHoy = remember(liveMisEntregas, hoyCdmx) {
+        liveMisEntregas.filter {
+            !it.estado.equals("cancelado", ignoreCase = true) &&
+                com.htogo.app.util.fechaCdmx(it.fechaProgramada ?: it.fechaCreacion)?.date == hoyCdmx
+        }
     }
-    val entregasHoyCount = remember(pedidosEntregados) {
-        pedidosEntregados.size
+    val entregasHoyCount = remember(pedidosDeHoy) {
+        pedidosDeHoy.count { it.estado.equals("entregado", ignoreCase = true) }
     }
     val enRutaCount = remember(pedidosApartados, livePedidoEnRuta) {
         maxOf(pedidosApartados.size, if (livePedidoEnRuta != null) 1 else 0)
@@ -283,7 +289,7 @@ fun HomeRepartidorScreen(
                 Spacer(Modifier.height(8.dp))
                 ResumenJornada(
                     listOf(
-                        Metrica("Entregas", "$entregasHoyCount/${liveMisEntregas.size}", onHistorial, Icons.Filled.CheckCircle),
+                        Metrica("Entregas", "$entregasHoyCount/${pedidosDeHoy.size}", onHistorial, Icons.Filled.CheckCircle),
                         Metrica("Garrafones en vehículo", "${liveVehiculo?.ocupado ?: 0}", onInventario, Icons.Filled.LocalShipping),
                         Metrica("Garrafones en base", "${liveBase?.lotes?.sumOf { it.cantidadActual } ?: 0}", onInventario, Icons.Filled.Warehouse),
                         Metrica("En ruta", "$enRutaCount", null, Icons.Filled.Route),
