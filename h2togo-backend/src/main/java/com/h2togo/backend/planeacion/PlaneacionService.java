@@ -285,8 +285,10 @@ public class PlaneacionService {
                     puntos.get(v.nodo())[0], puntos.get(v.nodo())[1], demandas[v.nodo()],
                     fecha(p.get("fecha_programada")), ahora.plusMinutes(v.llegadaMin()),
                     redondear(Math.max(0, v.metrosDesdeAnterior()) / 1000.0),
-                    // La ventana [0, 0] del pedido en camino solo sirve para ponerlo primero.
-                    v.tarde() && p.get("fecha_programada") != null));
+                    // Se compara contra la hora real del programado (± margen), no contra la ventana del
+                    // optimizador: la del pedido en camino es [0, 0] solo para ponerlo primero y siempre
+                    // salía "tarde" aunque fuera a llegar a tiempo.
+                    fueraDeHorario(fecha(p.get("fecha_programada")), ahora.plusMinutes(v.llegadaMin()))));
             tramos.add(tramo(grafo, puntos.get(anterior), puntos.get(v.nodo())));
             garrafones += demandas[v.nodo()];
             duracion = v.llegadaMin() + servicioMin;
@@ -330,6 +332,11 @@ public class PlaneacionService {
         }
         long minutos = Duration.between(ahora, programada).toMinutes();
         return new long[] {minutos - ventanaMin, minutos + ventanaMin};
+    }
+
+    /** Un programado está fuera de horario si se llegaría después de su hora más el margen. */
+    private boolean fueraDeHorario(OffsetDateTime programada, OffsetDateTime llegada) {
+        return programada != null && llegada.isAfter(programada.plusMinutes(ventanaMin));
     }
 
     /** km → metros; sin camino por calles → −1 (el optimizador lo trata como inaccesible). */
