@@ -93,8 +93,7 @@ fun HomeRepartidorScreen(
     val pedidosEnRutaAhora = remember(pedidosApartados) {
         pedidosApartados.count { it.estado.lowercase() in setOf("asignado", "en_camino") }
     }
-    var apartandoId by remember { mutableStateOf<Int?>(null) }
-    var avisoApartar by remember { mutableStateOf<String?>(null) }
+
     // "Tu jornada de hoy": solo los pedidos del día (hora de CDMX), no todo el historial.
     // Un programado cuenta en el día para el que se programó; los cancelados no cuentan.
     val hoyCdmx = com.htogo.app.util.ahoraCdmx().date
@@ -398,9 +397,12 @@ fun HomeRepartidorScreen(
                                     color = HToGoColors.TextPrimary
                                 )
                                 Text(
-                                    "En tu zona de cobertura",
+                                    if (programadosPorTomar.isEmpty()) "En tu zona de cobertura"
+                                    else if (programadosPorTomar.size == 1) "+ 1 programado de hoy por apartar"
+                                    else "+ ${programadosPorTomar.size} programados de hoy por apartar",
                                     fontSize = 13.sp,
-                                    color = HToGoColors.TextSecondary
+                                    color = if (programadosPorTomar.isEmpty()) HToGoColors.TextSecondary else Color(0xFFB45309),
+                                    fontWeight = if (programadosPorTomar.isEmpty()) FontWeight.Normal else FontWeight.SemiBold
                                 )
                             }
                         }
@@ -418,28 +420,6 @@ fun HomeRepartidorScreen(
                     }
                 }
 
-                // Programados de hoy: se apartan desde antes de su hora y pasan a "Pedidos apartados".
-                programadosPorTomar.forEach { a ->
-                    ProgramadoPorApartar(
-                        pedido = a,
-                        apartando = apartandoId == a.idPedido,
-                        onApartar = {
-                            apartandoId = a.idPedido
-                            avisoApartar = null
-                            repartidorViewModel.reservar(a.idPedido) { err ->
-                                avisoApartar = err
-                                apartandoId = null
-                            }
-                        }
-                    )
-                }
-                LaunchedEffect(programadosPorTomar) {
-                    // Al refrescarse la agenda ya no aparece como "por tomar": termina el estado de carga.
-                    if (programadosPorTomar.none { it.idPedido == apartandoId }) apartandoId = null
-                }
-                avisoApartar?.let {
-                    Text(it, fontSize = 12.sp, color = HToGoColors.StatusCancelado, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
-                }
 
                 Spacer(Modifier.height(16.dp))
                 // Ruta del día: agenda de programados + orden óptimo de todas las paradas (OR-Tools).
@@ -457,17 +437,9 @@ fun HomeRepartidorScreen(
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text("Mi ruta del día", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                            val proximaHora = programadosPorTomar.firstOrNull()?.fechaProgramada
-                                ?.let { com.htogo.app.util.fechaCdmx(it)?.horaAmPm() }
                             Text(
-                                when {
-                                    programadosPorTomar.isEmpty() -> "Toma programados de hoy y entrégalos en el mejor orden"
-                                    programadosPorTomar.size == 1 -> "1 programado de hoy por tomar" + (proximaHora?.let { " · a las $it" } ?: "")
-                                    else -> "${programadosPorTomar.size} programados de hoy por tomar" + (proximaHora?.let { " · el próximo a las $it" } ?: "")
-                                },
-                                fontSize = 13.sp,
-                                color = if (programadosPorTomar.isEmpty()) Color.White.copy(alpha = 0.75f) else Color.White,
-                                fontWeight = if (programadosPorTomar.isEmpty()) FontWeight.Normal else FontWeight.SemiBold
+                                "Tus pedidos de hoy en el mejor orden de entrega",
+                                fontSize = 13.sp, color = Color.White.copy(alpha = 0.75f)
                             )
                         }
                         Icon(Icons.Filled.PlayArrow, null, tint = Color.White)
@@ -647,16 +619,17 @@ private fun ColaItem(
 
 /** Programado de hoy que nadie ha tomado: se aparta con un toque y queda en "Pedidos apartados". */
 @Composable
-private fun ProgramadoPorApartar(
+internal fun ProgramadoPorApartar(
     pedido: com.htogo.app.data.dto.AgendaPedidoDto,
     apartando: Boolean,
-    onApartar: () -> Unit
+    onApartar: () -> Unit,
+    modifier: Modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)
 ) {
     val ambar = Color(0xFFB45309)
     val hora = fechaCdmx(pedido.fechaProgramada)?.horaAmPm()
     val monto = pedido.totalEstimado?.let { " · $" + it.toInt() } ?: ""
     Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+        modifier = modifier,
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         border = BorderStroke(1.dp, ambar.copy(alpha = 0.35f)),

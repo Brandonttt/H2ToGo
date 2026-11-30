@@ -183,11 +183,27 @@ fun PedidosDisponiblesScreen(
     LaunchedEffect(Unit) {
         repartidorViewModel.cargarPedidosDisponibles()
         repartidorViewModel.cargarInventarios()
+        repartidorViewModel.cargarAgenda()
         if (liveMiNegocio == null) repartidorViewModel.cargarMiNegocio()
+        var vuelta = 0
         while (true) {
             kotlinx.coroutines.delay(4_000L)
             repartidorViewModel.cargarPedidosDisponibles()
+            if (++vuelta % 3 == 0) repartidorViewModel.cargarAgenda()
         }
+    }
+
+    // Programados de hoy que nadie ha apartado: se muestran aquí con su etiqueta y se apartan antes de su hora.
+    val agendaHoy by repartidorViewModel.agenda.collectAsState()
+    val programados = remember(agendaHoy) {
+        agendaHoy.filter { !it.reservadoPorMi && it.estado.equals("pendiente_programado", ignoreCase = true) }
+            .sortedBy { it.fechaProgramada ?: "" }
+    }
+    var apartandoId by remember { mutableStateOf<Int?>(null) }
+    var avisoApartar by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(programados) {
+        // Al refrescarse la agenda el apartado ya no aparece aquí: termina el estado de carga.
+        if (programados.none { it.idPedido == apartandoId }) apartandoId = null
     }
 
     val pedidos = remember(liveDisponibles, liveMiNegocio) {
@@ -267,7 +283,7 @@ fun PedidosDisponiblesScreen(
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            "${pedidos.size} disponibles",
+                            "${pedidos.size + programados.size} disponibles",
                             fontSize = 12.sp,
                             color = Color.White.copy(alpha = .8f)
                         )
@@ -314,11 +330,18 @@ fun PedidosDisponiblesScreen(
                     }
                 }
 
-                if (isLoading && pedidos.isEmpty()) {
+                avisoApartar?.let {
+                    Text(
+                        it, fontSize = 13.sp, color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    )
+                }
+
+                if (isLoading && pedidos.isEmpty() && programados.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = HToGoColors.Primary)
                     }
-                } else if (pedidos.isEmpty()) {
+                } else if (pedidos.isEmpty() && programados.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(
@@ -345,6 +368,21 @@ fun PedidosDisponiblesScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         contentPadding = PaddingValues(16.dp)
                     ) {
+                        items(programados, key = { "prog-" + it.idPedido }) { a ->
+                            ProgramadoPorApartar(
+                                pedido = a,
+                                apartando = apartandoId == a.idPedido,
+                                onApartar = {
+                                    apartandoId = a.idPedido
+                                    avisoApartar = null
+                                    repartidorViewModel.reservar(a.idPedido) { err ->
+                                        avisoApartar = err
+                                        apartandoId = null
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                         items(pedidos) { pedido ->
                             PedidoDisponibleCard(
                                 pedido = pedido,

@@ -67,6 +67,7 @@ public class PlaneacionService {
     private final double velocidadKmh;
     private final int servicioMin;
     private final int ventanaMin;
+    private final int anticipacionMin;
     private final MiembrosNegocioService miembrosService;
     private final UbicacionService ubicacionService;
 
@@ -76,6 +77,7 @@ public class PlaneacionService {
             @Value("${h2togo.planeacion.velocidad-kmh:20}") double velocidadKmh,
             @Value("${h2togo.planeacion.servicio-min:5}") int servicioMin,
             @Value("${h2togo.planeacion.ventana-min:30}") int ventanaMin,
+            @Value("${h2togo.planeacion.anticipacion-min:60}") int anticipacionMin,
             MiembrosNegocioService miembrosService,
             UbicacionService ubicacionService) {
         this.miembrosService = miembrosService;
@@ -91,6 +93,7 @@ public class PlaneacionService {
         this.velocidadKmh = velocidadKmh;
         this.servicioMin = servicioMin;
         this.ventanaMin = ventanaMin;
+        this.anticipacionMin = anticipacionMin;
     }
 
     // ---------------------------------------------------------------- Agenda
@@ -245,9 +248,13 @@ public class PlaneacionService {
                 JOIN usuarios u ON u.id_usuario = p.id_cliente
                 WHERE p.id_repartidor = :rep
                   AND ( p.estado_actual IN ('asignado', 'en_camino')
-                     OR (p.estado_actual IN ('pendiente_programado', 'pendiente') AND p.fecha_programada < :fin) )
+                     OR (p.estado_actual IN ('pendiente_programado', 'pendiente')
+                         AND p.fecha_programada < :fin AND p.fecha_programada <= :limite) )
                 ORDER BY p.id_pedido""",
-                new MapSqlParameterSource().addValue("rep", idRepartidor).addValue("fin", hoy()[1]));
+                // Un programado apartado entra a la ruta solo cuando falta poco para su hora: si se
+                // incluyera desde la mañana, la ruta mandaría al repartidor antes de que pueda entregarlo.
+                new MapSqlParameterSource().addValue("rep", idRepartidor).addValue("fin", hoy()[1])
+                        .addValue("limite", ahora.plusMinutes(anticipacionMin)));
 
         int n = paradas.size() + 1;
         List<double[]> puntos = new ArrayList<>();
