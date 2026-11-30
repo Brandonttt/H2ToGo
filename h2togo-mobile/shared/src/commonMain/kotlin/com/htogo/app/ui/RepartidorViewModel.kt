@@ -1068,6 +1068,46 @@ class RepartidorViewModel : ViewModel() {
      */
     var ultimaPosicionSimulada: com.htogo.app.data.location.Posicion? = null
 
+    /** Recorrido simulado (FakeGPS) en curso. Vive aquí, y no en la pantalla, para que siga avanzando
+     *  y reportando la ubicación al cliente aunque el repartidor salga de la pantalla de ruta. */
+    data class RecorridoSimulado(
+        val idPedido: Int,
+        val posicion: com.htogo.app.data.location.Posicion?,
+        val paso: Int,
+        val total: Int,
+        val activo: Boolean,
+        val llego: Boolean
+    )
+
+    private val _recorridoSimulado = MutableStateFlow<RecorridoSimulado?>(null)
+    val recorridoSimulado: StateFlow<RecorridoSimulado?> = _recorridoSimulado.asStateFlow()
+    private var recorridoSimuladoJob: Job? = null
+
+    fun recorridoSimuladoActivo(idPedido: Int?): Boolean =
+        idPedido != null && _recorridoSimulado.value?.let { it.idPedido == idPedido && it.activo } == true
+
+    fun iniciarRecorridoSimulado(idPedido: Int, pasos: List<Pair<Double, Double>>) {
+        recorridoSimuladoJob?.cancel()
+        recorridoSimuladoJob = viewModelScope.launch {
+            _recorridoSimulado.value = RecorridoSimulado(idPedido, ultimaPosicionSimulada, 0, pasos.size, activo = true, llego = false)
+            for ((i, pto) in pasos.withIndex()) {
+                val pos = com.htogo.app.data.location.Posicion(pto.first, pto.second, 5f)
+                ultimaPosicionSimulada = pos
+                _recorridoSimulado.value = _recorridoSimulado.value?.copy(posicion = pos, paso = i + 1)
+                reportarUbicacionSimulada(pto.first, pto.second)
+                delay(1_400L)
+            }
+            _recorridoSimulado.value = _recorridoSimulado.value?.copy(activo = false, llego = true)
+        }
+    }
+
+    fun pausarRecorridoSimulado(idPedido: Int?) {
+        if (!recorridoSimuladoActivo(idPedido)) return
+        recorridoSimuladoJob?.cancel()
+        recorridoSimuladoJob = null
+        _recorridoSimulado.value = _recorridoSimulado.value?.copy(activo = false)
+    }
+
     /** Última ubicación real conocida del teléfono: evita perder el origen al pasar de una parada a otra en Ruta del día. */
     var ultimaPosicionRealConocida: com.htogo.app.data.location.Posicion? = null
 
@@ -1082,6 +1122,18 @@ class RepartidorViewModel : ViewModel() {
             return opt.origenLat to opt.origenLon
         }
         return null
+    }
+
+    /** Solo la agenda de programados de hoy, sin recalcular la ruta: Inicio muestra los que se pueden tomar. */
+    fun cargarAgenda() {
+        viewModelScope.launch {
+            try {
+                val r = apiClient.repartidorApi.agenda()
+                if (r.isSuccessful) _agenda.value = r.body().orEmpty()
+            } catch (_: Exception) {
+                // Sin red: se conserva la última agenda conocida.
+            }
+        }
     }
 
     /** Recarga la agenda y recalcula la ruta óptima (también tras un aviso de RN-009). */
@@ -1314,6 +1366,9 @@ class RepartidorViewModel : ViewModel() {
         _errorPlan.value = null
         enRutaDelDia = false
         _entregasCompletadasRuta.value = 0
+        recorridoSimuladoJob?.cancel()
+        recorridoSimuladoJob = null
+        _recorridoSimulado.value = null
         ultimaPosicionSimulada = null
         ultimaPosicionRealConocida = null
         com.htogo.app.data.location.EntregaEnCurso.simulacionActiva.value = false

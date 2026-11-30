@@ -1,5 +1,6 @@
 package com.htogo.app.ui.screens
 
+import com.htogo.app.util.horaAmPm
 import com.htogo.app.ui.components.DeslizarParaActualizar
 import com.htogo.app.ui.components.BarraEstadoClara
 import com.htogo.app.util.fechaCdmx
@@ -110,11 +111,20 @@ fun HomeRepartidorScreen(
         repartidorViewModel.cargarInventarios()
         repartidorViewModel.cargarMiNegocio()
         repartidorViewModel.cargarMisEntregas()
+        repartidorViewModel.cargarAgenda()
+        var vuelta = 0
         while (true) {
             kotlinx.coroutines.delay(4_000L)
             repartidorViewModel.cargarPedidosDisponibles()
             repartidorViewModel.cargarMisEntregas()
+            // Los programados de hoy se pueden tomar desde antes de su hora (cada ~12 s basta).
+            if (++vuelta % 3 == 0) repartidorViewModel.cargarAgenda()
         }
+    }
+    val agendaHoy by repartidorViewModel.agenda.collectAsState()
+    val programadosPorTomar = remember(agendaHoy) {
+        agendaHoy.filter { !it.reservadoPorMi && it.estado.equals("pendiente_programado", ignoreCase = true) }
+            .sortedBy { it.fechaProgramada ?: "" }
     }
 
     BarraEstadoClara() // el encabezado oscuro llega hasta arriba
@@ -413,9 +423,17 @@ fun HomeRepartidorScreen(
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text("Mi ruta del día", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                            val proximaHora = programadosPorTomar.firstOrNull()?.fechaProgramada
+                                ?.let { com.htogo.app.util.fechaCdmx(it)?.horaAmPm() }
                             Text(
-                                "Toma programados de hoy y entrégalos en el mejor orden",
-                                fontSize = 13.sp, color = Color.White.copy(alpha = 0.75f)
+                                when {
+                                    programadosPorTomar.isEmpty() -> "Toma programados de hoy y entrégalos en el mejor orden"
+                                    programadosPorTomar.size == 1 -> "1 programado de hoy por tomar" + (proximaHora?.let { " · a las $it" } ?: "")
+                                    else -> "${programadosPorTomar.size} programados de hoy por tomar" + (proximaHora?.let { " · el próximo a las $it" } ?: "")
+                                },
+                                fontSize = 13.sp,
+                                color = if (programadosPorTomar.isEmpty()) Color.White.copy(alpha = 0.75f) else Color.White,
+                                fontWeight = if (programadosPorTomar.isEmpty()) FontWeight.Normal else FontWeight.SemiBold
                             )
                         }
                         Icon(Icons.Filled.PlayArrow, null, tint = Color.White)

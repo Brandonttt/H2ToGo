@@ -229,11 +229,27 @@ fun RutaEntregaScreen(
     // FakeGPS: continúa desde la última posición simulada (p. ej. la parada anterior de la ruta del día).
     var posicionSimulada by remember { mutableStateOf(repartidorViewModel.ultimaPosicionSimulada) }
     LaunchedEffect(posicionSimulada) { repartidorViewModel.ultimaPosicionSimulada = posicionSimulada }
-    var simulandoRecorrido by remember { mutableStateOf(false) }
+    var simulandoRecorrido by remember {
+        mutableStateOf(repartidorViewModel.recorridoSimuladoActivo(entrega.pedidoId.toIntOrNull()))
+    }
     // El recorrido simulado terminó en el domicilio: se muestra la tarjeta de llegada en la hoja.
     var llegoAlDomicilio by remember(entrega.pedidoId) { mutableStateOf(false) }
     var pasoSimulado by remember { mutableStateOf(0) }
     var totalPasosSimulados by remember { mutableStateOf(0) }
+    // El recorrido avanza en el ViewModel: al volver a esta pantalla se retoma donde va.
+    val recorridoSimulado by repartidorViewModel.recorridoSimulado.collectAsState()
+    LaunchedEffect(recorridoSimulado) {
+        val r = recorridoSimulado ?: return@LaunchedEffect
+        if (r.idPedido != entrega.pedidoId.toIntOrNull()) return@LaunchedEffect
+        if (r.activo) {
+            r.posicion?.let { posicionSimulada = it }
+            pasoSimulado = r.paso
+            totalPasosSimulados = r.total
+        } else {
+            if (simulandoRecorrido) simulandoRecorrido = false
+            if (r.llego) llegoAlDomicilio = true
+        }
+    }
     val posicionReal by EntregaEnCurso.posicion.collectAsState()
     LaunchedEffect(posicionReal) {
         if (posicionReal != null) repartidorViewModel.ultimaPosicionRealConocida = posicionReal
@@ -314,9 +330,14 @@ fun RutaEntregaScreen(
 
     // Recorrido automático paso a paso sobre las calles de la ruta partiendo desde la purificadora (FakeGPS en vivo)
     LaunchedEffect(simulandoRecorrido) {
-        if (!simulandoRecorrido) return@LaunchedEffect
-        llegoAlDomicilio = false
         val idInt = entrega.pedidoId.toIntOrNull()
+        if (!simulandoRecorrido) {
+            repartidorViewModel.pausarRecorridoSimulado(idInt)
+            return@LaunchedEffect
+        }
+        // Ya avanza en segundo plano (se salió y se volvió a la pantalla): no se reinicia.
+        if (repartidorViewModel.recorridoSimuladoActivo(idInt)) return@LaunchedEffect
+        llegoAlDomicilio = false
         val actual = posicionSimulada
         var puntosDesdePurificadora: List<Pair<Double, Double>> = emptyList()
         if (actual == null || UbicacionTracker.distanciaM(actual.lat, actual.lon, entrega.latDestino, entrega.lonDestino) < 80.0) {
@@ -360,17 +381,7 @@ fun RutaEntregaScreen(
             pasoMetros = 45.0
         )
         totalPasosSimulados = pasos.size
-        for ((index, pto) in pasos.withIndex()) {
-            if (!simulandoRecorrido) break
-            pasoSimulado = index + 1
-            posicionSimulada = com.htogo.app.data.location.Posicion(pto.first, pto.second, 5f)
-            repartidorViewModel.reportarUbicacionSimulada(pto.first, pto.second)
-            delay(1_400L)
-        }
-        if (simulandoRecorrido) {
-            simulandoRecorrido = false
-            llegoAlDomicilio = true
-        }
+        if (idInt != null) repartidorViewModel.iniciarRecorridoSimulado(idInt, pasos)
     }
 
     // Si se activa la simulación puntual, reportamos la posición simulada al backend y recalculamos ruta
